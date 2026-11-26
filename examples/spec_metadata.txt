@@ -1,23 +1,21 @@
-Файл полученный программой BL Calculator (https://www.biolight.com/)
-
 BL ASCII
 #Hdr
 CreatedBy:	
-CreationDate:	14.11.2023 9:53:26
-SampleID:	310072~1
+CreationDate:	14.08.2024 09:53:26
+SampleID:	3Ддодекан100грнаф720в2.5рро
 SampleInfo:	
 Technique:	FL
 InstType:	LS55
 InstID:	79406
 Version:	F1
-Fixed Wavelength [nm]:	290
+Fixed Wavelength [nm]:	290.0
 Emission Slit Width [nm]:	2,5
 Excitation Slit Width [nm]:	2,5
 Method:	Scan
 Flash Rate:	1
 Cycle Time [ms]:	20
 Gate Time [ms]:	1,00
-Delay Time [ms]:	1,00
+Delay Time [ms]:	10,00
 Scan Speed [nm/min]:	150
 Instrument Mode:	Fluorescence
 Monochromator:	Emission
@@ -29,7 +27,7 @@ TD Emission Wavelength:	280
 TD Excitation Wavelength:	310
 Polarizers:	Fitted
 Emission Polarizer:	clear
-Exciation Poarizer:	clear(auto cutoff on)
+Excitation Polarizer:	clear(auto cutoff on)
 #Data
 WL[nm]	_[#]	
 280,0	0,0000	
