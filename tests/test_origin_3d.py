@@ -52,3 +52,18 @@ def test_3d_dry_run_does_not_write_output(tmp_path: Path) -> None:
 
     assert results[0]["status"] == "ok"
     assert not (tmp_path / "3D_Group_1.txt").exists()
+
+
+def test_3d_report_explains_excluded_slice(tmp_path: Path) -> None:
+    accepted = tmp_path / "scene#01.txt"
+    rejected = tmp_path / "scene#02.txt"
+    _slice(accepted, [("300", "1"), ("301", "2"), ("302", "3")])
+    _slice(rejected, [("300", "1")])
+
+    result = prepare_3d_tables([accepted, rejected], dry_run=True)[0]
+
+    assert result["target_length"] == 3
+    assert result["included_files"] == [str(accepted)]
+    assert result["excluded_files"][0]["file"] == str(rejected)
+    assert result["excluded_files"][0]["point_count"] == 1
+    assert result["excluded_files"][0]["reason_code"] == "POINT_COUNT_MISMATCH"

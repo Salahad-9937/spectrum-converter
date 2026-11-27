@@ -57,20 +57,32 @@ def _prepare_group(
     files: list[str],
     start_y: float,
     step_y: float,
-) -> tuple[list[tuple[str, float, str]], list[str]]:
+) -> tuple[list[tuple[str, float, str]], list[str], list[dict[str, Any]], int]:
     parsed = [(path, *_read_slice(path)) for path in files]
     lengths = [len(x_values) for _, x_values, _ in parsed]
     target_length = Counter(lengths).most_common(1)[0][0]
     selected = [item for item in parsed if len(item[1]) == target_length]
+    rejected = [item for item in parsed if len(item[1]) != target_length]
     selected.sort(key=lambda item: _slice_number(item[0]) or 0)
 
     rows: list[tuple[str, float, str]] = []
     included: list[str] = []
+    excluded: list[dict[str, Any]] = []
+    for path, x_values, _z_values in rejected:
+        excluded.append({
+            "file": path,
+            "status": "excluded",
+            "point_count": len(x_values),
+            "target_length": target_length,
+            "reason_code": "POINT_COUNT_MISMATCH",
+            "reason": f"Количество точек ({len(x_values)}) не совпадает с выбранной длиной группы ({target_length}).",
+        })
+
     for index, (path, x_values, z_values) in enumerate(selected):
         y_value = start_y + index * step_y
         included.append(path)
         rows.extend((x_value, y_value, z_value) for x_value, z_value in zip(x_values, z_values))
-    return rows, included
+    return rows, included, excluded, target_length
 
 
 def _render(rows: list[tuple[str, float, str]]) -> str:
@@ -131,7 +143,7 @@ def prepare_3d_tables(
             })
             continue
 
-        rows, included = _prepare_group(group_files, start_y, step_y)
+        rows, included, excluded, target_length = _prepare_group(group_files, start_y, step_y)
         if not dry_run:
             target_dir.mkdir(parents=True, exist_ok=True)
             with resolved.open("w", encoding="utf-8", newline=newline) as stream:
@@ -139,8 +151,9 @@ def prepare_3d_tables(
         results.append({
             "prefix": prefix, "status": "ok", "action": action,
             "output_file": str(resolved), "source_files": group_files,
-            "included_files": included, "rows_count": len(rows),
-            "message": f"Группа '{prefix}': срезов {len(included)}, точек {len(rows)}"
+            "included_files": included, "excluded_files": excluded,
+            "target_length": target_length, "rows_count": len(rows),
+            "message": f"Группа '{prefix}': срезов {len(included)}, исключено {len(excluded)}, точек {len(rows)}"
                 + (" [dry-run]" if dry_run else ""),
         })
     return results

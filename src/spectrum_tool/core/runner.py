@@ -190,6 +190,14 @@ def execute_plan(
                     file_type="origin_group", status=book["status"], outputs=output_files,
                     group_prefix=book["prefix"], message=book["message"],
                     points_count=book["rows_count"] if book["status"] == "ok" else None,
+                    details={
+                        "source_files": book.get("source_files", []),
+                        "included_files": book.get("included_files", []),
+                        "excluded_files": book.get("excluded_files", []),
+                        "target_length": book.get("target_length"),
+                        "longest_file": book.get("longest_file"),
+                        "file_diagnostics": book.get("file_diagnostics", []),
+                    },
                 )
                 report.results.append(file_result)
                 completed += 1

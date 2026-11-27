@@ -26,6 +26,23 @@ def test_origin_conversion_creates_book(tmp_path: Path) -> None:
     assert "300\t" in content
 
 
+def test_origin_conversion_writes_nonempty_book_for_winlab_metadata_names(tmp_path: Path) -> None:
+    first = tmp_path / "spec_metadata#1.txt"
+    second = tmp_path / "spec_metadata#2.txt"
+    values = [(str(300 + index), str(index)) for index in range(438)]
+    _origin_spectrum(first, values)
+    _origin_spectrum(second, values)
+
+    report = run_task([tmp_path], mode="origin")
+
+    output = tmp_path / "Book1.txt"
+    assert report.error_count == 0
+    assert report.ok_count == 1
+    assert output.is_file()
+    assert output.stat().st_size > 0
+    assert "#1\t#2" in output.read_text(encoding="utf-8")
+
+
 def test_dry_run_does_not_write_outputs(tmp_path: Path) -> None:
     spectrum = tmp_path / "sample#01.txt"
     _origin_spectrum(spectrum, [("300", "10"), ("301", "11")])
@@ -109,3 +126,24 @@ def test_auto_mode_does_not_guess_origin_postprocessing(tmp_path: Path) -> None:
     assert report.error_count == 0
     assert report.ok_count == 0
     assert not (tmp_path / "Book1.txt").exists()
+
+
+def test_origin_report_explains_each_included_and_excluded_file(tmp_path: Path) -> None:
+    first = tmp_path / "series#01.txt"
+    second = tmp_path / "series#02.txt"
+    third = tmp_path / "series#03.txt"
+    _origin_spectrum(first, [("300", "10"), ("301", "11"), ("302", "12")])
+    _origin_spectrum(second, [("300", "20"), ("301", "21"), ("302", "22")])
+    _origin_spectrum(third, [("300", "30")])
+
+    report = run_task([tmp_path], mode="origin")
+    details = report.to_dict()["results"][0]["details"]
+
+    assert details["target_length"] == 3
+    assert len(details["included_files"]) == 2
+    assert details["excluded_files"] == [str(third)]
+    excluded = next(item for item in details["file_diagnostics"] if item["file"] == str(third))
+    assert excluded["status"] == "excluded"
+    assert excluded["point_count"] == 1
+    assert excluded["threshold"] == 3
+    assert excluded["reason_code"] == "POINT_COUNT_BELOW_THRESHOLD"

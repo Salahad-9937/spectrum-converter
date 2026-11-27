@@ -58,3 +58,11 @@ Flutter не должен зависеть от Python-исходников ил
 `.sp3` не используется как контейнер для поиска или проверки срезов. Это самостоятельный файл полной сцены; `.sp`-срезы являются отдельными файлами и могут дублировать данные сцены. Алгоритм 3D-сборки работает по самим выбранным `.sp`-срезам/их TXT-экспортам, а не по `.sp3`.
 
 Подробный `*_metadata_details.txt` — исследовательский артефакт и по умолчанию не создаётся. Его генерация включается параметром `--write-details`.
+
+## Flutter GUI
+
+The optional desktop GUI lives in `flutter_ui/` and is a client of the standalone Engine process. It presents one shared measurement workspace rather than separate conversion screens. Source files and directories are selected once and reused by discovery, `.sp` conversion, and subsequent OriginLab post-processing. After conversion, the GUI rescans the original locations and configured output directory so generated TXT groups become available without reselection.
+
+Each detected Origin group can be assigned to OriginLab 2D, OriginLab 3D, or left untouched. Assigned groups are batched by operation type before invoking the Engine. Batching is important: it preserves the Engine's sequential `BookN.txt` / `3D_Group_N.txt` naming across multiple groups and prevents each separately launched group from overwriting `Book1.txt` or `3D_Group_1.txt`.
+
+Flutter does not parse scientific source files or reproduce Core algorithms. It invokes the platform-matched standalone Engine, consumes NDJSON for streaming `.sp` conversion, and consumes JSON reports for OriginLab operations. The activity log is shared and remains visible across the entire workspace. The `.sp3` binary inspector and detailed binary-research metadata generation remain developer-only CLI capabilities and are intentionally absent from the GUI.

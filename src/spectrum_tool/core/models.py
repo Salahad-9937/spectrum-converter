@@ -57,6 +57,7 @@ class FileResult:
     points_count: int | None = None
     group_prefix: str = ""
     preview: dict[str, Any] | None = None
+    details: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)

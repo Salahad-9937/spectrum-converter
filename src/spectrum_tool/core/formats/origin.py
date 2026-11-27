@@ -56,8 +56,19 @@ class FileProcessor:
         newline: str = "\r\n",
     ) -> None:
         """Записывает содержимое в файл с заданным стилем окончания строк."""
-        with open(file_path, "w", encoding="utf-8", newline=newline) as file:
-            file.write(content)
+        target = Path(file_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_name(f".{target.name}.tmp")
+        try:
+            with open(temporary, "w", encoding="utf-8", newline=newline) as file:
+                file.write(content)
+                file.flush()
+                os.fsync(file.fileno())
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
+        if not target.is_file() or target.stat().st_size == 0:
+            raise OSError(f"Не удалось подтвердить создание выходного файла: {target}")
 
 
 class DataProcessor:
@@ -219,6 +230,49 @@ def process_file_group(
     return x_data, y_data_list, included_files
 
 
+
+def analyze_file_group(file_group: list[str]) -> dict[str, Any]:
+    """Разбирает группу и возвращает точный состав включённых/исключённых файлов."""
+    parsed: list[tuple[str, list[str], list[str]]] = []
+    for file_name in file_group:
+        lines = FileProcessor.read_file(file_name)
+        x_data, y_data = FileProcessor.process_content(lines)
+        parsed.append((file_name, x_data, y_data))
+
+    longest = max(parsed, key=lambda item: len(item[1]))
+    lengths = [len(item[1]) for item in parsed]
+    target_length = Counter(lengths).most_common(1)[0][0]
+    included = [item for item in parsed if len(item[1]) >= target_length]
+    excluded = [item for item in parsed if len(item[1]) < target_length]
+
+    diagnostics = []
+    included_paths = {item[0] for item in included}
+    for file_name, x_data, _y_data in parsed:
+        point_count = len(x_data)
+        is_included = file_name in included_paths
+        diagnostics.append({
+            "file": file_name,
+            "status": "included" if is_included else "excluded",
+            "point_count": point_count,
+            "threshold": target_length,
+            "reason_code": "INCLUDED_BY_POINT_COUNT" if is_included else "POINT_COUNT_BELOW_THRESHOLD",
+            "reason": (
+                f"Количество точек ({point_count}) не меньше порогового значения ({target_length})."
+                if is_included else
+                f"Количество точек ({point_count}) меньше порогового значения ({target_length})."
+            ),
+        })
+
+    return {
+        "x_data": longest[1],
+        "longest_file": longest[0],
+        "target_length": target_length,
+        "included_files": [item[0] for item in included],
+        "excluded_files": [item[0] for item in excluded],
+        "file_diagnostics": diagnostics,
+        "y_data_list": [item[2] for item in included],
+    }
+
 def collect_txt_files(input_dir: str | Path) -> list[str]:
     """Собирает .txt файлы с '#' в имени, исключая служебные файлы вывода."""
     dir_path = Path(input_dir)
@@ -271,9 +325,14 @@ def prepare_origin_books(
             )
             continue
 
-        x_data, y_data_list, included_files = process_file_group(file_group)
+        analysis = analyze_file_group(file_group)
+        x_data = analysis["x_data"]
+        y_data_list = analysis["y_data_list"]
+        included_files = analysis["included_files"]
         output_content = OutputProcessor.prepare_output(x_data, y_data_list, included_files)
         FileProcessor.write_file(resolved_file, output_content, newline=newline)
+        if not resolved_file.is_file() or resolved_file.stat().st_size == 0:
+            raise OSError(f"Выходной файл не создан или пуст: {resolved_file}")
 
         created.append(
             {
@@ -283,8 +342,12 @@ def prepare_origin_books(
                 "output_file": str(resolved_file),
                 "source_files": file_group,
                 "included_files": included_files,
+                "excluded_files": analysis["excluded_files"],
+                "target_length": analysis["target_length"],
+                "longest_file": analysis["longest_file"],
+                "file_diagnostics": analysis["file_diagnostics"],
                 "rows_count": len(x_data),
-                "message": f"Группа '{prefix}' ({len(included_files)} файл.)",
+                "message": f"Группа '{prefix}' ({len(included_files)} включено, {len(analysis['excluded_files'])} исключено).",
             }
         )
 
